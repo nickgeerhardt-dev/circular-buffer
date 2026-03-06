@@ -5,23 +5,55 @@
 #include <utility>
 
 template<typename T, bool Extendable = false, typename Allocator = std::allocator<T>>
+class circular_buffer;
+
+template<typename U>
+class circular_buffer_iterator {
+public:
+
+	using value_type      = U;
+	using pointer         = U*;
+	using const_pointer   = const U*;
+	using reference       = U&;
+	using const_reference = const U&;
+	using size_type = std::size_t;
+
+	~circular_buffer_iterator() = default;
+	
+	reference operator*() {
+		return container_->data_[container_->real_index(index_)];
+	}
+
+private:
+
+	template<typename, bool, typename>
+    friend class circular_buffer;
+
+    circular_buffer<std::remove_const_t<U>>* container_;
+    size_type index_;
+};
+
+template<typename T, bool Extendable, typename Allocator>
 class circular_buffer {
 public:
-	// class circular_buffer_iterator<bool isConst>;
 
 	using value_type      = T;
 	using pointer         = T*;
 	using const_pointer   = const T*;
 	using reference       = T&;
 	using const_reference = const T&;
-	// using iterator = circular_buffer_iterator<false>;
-	// using const_iterator = circular_buffer_iterator<true>;
+	using iterator        = circular_buffer_iterator<T>;
+	using const_iterator  = circular_buffer_iterator<const T>;
 	using difference_type = std::ptrdiff_t;
 	using size_type       = std::size_t;
 	using allocator_type  = Allocator;
 	using traits          = std::allocator_traits<Allocator>;
 
 private:
+
+	template<typename>
+    friend class circular_buffer_iterator;
+
 	size_type real_index(size_type logical_index) {
 		return (head_ + logical_index) % capacity_;
 	}
@@ -30,7 +62,6 @@ private:
 		size_type new_cap = capacity_ < 8 ? 8 : (capacity_ * 2);
 		pointer new_data = traits::allocate(alloc_, new_cap);
 		
-		// Later with iterator
 		for (size_type i = 0; i < size_; i++) {
 			traits::construct(alloc_, new_data + i, std::move((*this)[i]));
 			traits::destroy(alloc_, data_ + real_index(i));
@@ -41,7 +72,9 @@ private:
 		data_ = new_data;	
 		head_ = 0;
 	}
+
 public:
+
     circular_buffer(size_t capacity)
 	: head_(0), size_(0)
 	, capacity_(capacity)
@@ -109,8 +142,8 @@ public:
 		traits::construct(alloc_, data_ + head_, value);
 	}
 
-
 private:
+
 	T* data_;
 	size_type head_;
 	size_type size_;
