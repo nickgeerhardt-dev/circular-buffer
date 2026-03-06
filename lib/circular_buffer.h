@@ -1,6 +1,7 @@
 // #include "circular_buffer_iterator.h"
 #include <cstddef>
 #include <memory>
+#include <stdexcept>
 #include <utility>
 
 template<typename T, bool Extendable = false, typename Allocator = std::allocator<T>>
@@ -72,7 +73,19 @@ public:
 		return data_[real_index(logical_index)];
 	}
 
-	void pop_back() { 
+	reference at(size_type logical_index) {
+		if (logical_index >= size_)
+			throw std::out_of_range("Index out of range");
+		return data_[real_index(logical_index)];
+	}
+
+	const_reference at(size_type logical_index) const {
+		if (logical_index >= size_)
+			throw std::out_of_range("Index out of range");
+		return data_[real_index(logical_index)];
+	}
+
+	void pop_back() {
 		traits::destroy(alloc_, data_ + real_index(size_ - 1));
 		size_--; 
 	}
