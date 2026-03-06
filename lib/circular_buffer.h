@@ -2,6 +2,7 @@
 #include <cstddef>
 #include <memory>
 #include <stdexcept>
+#include <type_traits>
 #include <utility>
 
 template<typename T, bool Extendable = false, typename Allocator = std::allocator<T>>
@@ -13,15 +14,56 @@ public:
 
 	using value_type      = U;
 	using pointer         = U*;
-	using const_pointer   = const U*;
 	using reference       = U&;
-	using const_reference = const U&;
-	using size_type = std::size_t;
+	using size_type       = std::size_t;
+
+public:
+	circular_buffer_iterator(circular_buffer<U>* container, size_type index)
+	: container_(container), index_(index) {};
 
 	~circular_buffer_iterator() = default;
 	
 	reference operator*() {
 		return container_->data_[container_->real_index(index_)];
+	}
+
+	reference operator[](size_type value) {
+		return container_->data_[container_->real_index(value)];
+	}
+
+	circular_buffer_iterator operator+(size_type value) {
+		return iterator(*container_, index_ + value);
+	}	
+
+	circular_buffer_iterator operator-(size_type value) {
+		return iterator(*container_, index_ - value);
+	}	
+
+	reference operator++() { return (*this) + 1; };
+	reference operator--() { return (*this) - 1; };
+
+	bool operator==(const circular_buffer_iterator<U>& other) {
+		return index_ == other.index_;
+	}
+
+	bool operator!=(const circular_buffer_iterator<U>& other) {
+		return !((*this) == other);
+	}
+
+	bool operator<(const circular_buffer_iterator<U>& other) {
+		return container_->real_index(index_) < container_->real_index(other.index_);
+	}
+
+	bool operator>(const circular_buffer_iterator<U>& other) {
+		return container_->real_index(index_) > container_->real_index(other.index_);
+	}
+
+	bool operator<=(const circular_buffer_iterator<U>& other) {
+		return !((*this) > other);
+	}
+
+	bool operator>=(const circular_buffer_iterator<U>& other) {
+		return !((*this) < other);
 	}
 
 private:
@@ -97,6 +139,11 @@ public:
 
 	size_type head() const noexcept { return head_; };
 	size_type tail() const noexcept { return real_index(head_ + size_ - 1); };
+
+	iterator begin() { return iterator(this, 0); };
+	iterator end() { return iterator(this, size_); };
+	const_iterator begin() const { return const_iterator(this, 0); };
+	const_iterator end() const { return const_iterator(this, size_); };
 
 	reference operator[](size_type logical_index) {
 		return data_[real_index(logical_index)];
