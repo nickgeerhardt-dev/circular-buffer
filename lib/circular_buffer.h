@@ -1,6 +1,7 @@
 // #include "circular_buffer_iterator.h"
 #include <cstddef>
 #include <memory>
+#include <utility>
 
 template<typename T, bool Extendable = false, typename Allocator = std::allocator<T>>
 class circular_buffer {
@@ -24,6 +25,21 @@ private:
 		return (head_ + logical_index) % capacity_;
 	}
 
+	void Realloc() {
+		size_type new_cap = capacity_ < 8 ? 8 : (capacity_ * 2);
+		pointer new_data = traits::allocate(alloc_, new_cap);
+		
+		// Later with iterator
+		for (size_type i = 0; i < size_; i++) {
+			traits::construct(alloc_, new_data + i, std::move((*this)[i]));
+			traits::destroy(alloc_, data_ + real_index(i));
+		}
+
+		traits::deallocate(alloc_, data_, capacity_);
+		capacity_ = new_cap;
+		data_ = new_data;	
+		head_ = 0;
+	}
 public:
     circular_buffer(size_t capacity)
 	: head_(0), size_(0)
@@ -34,11 +50,10 @@ public:
 	
     ~circular_buffer() {
 		if (data_) {
-			traits::deallocate(alloc_, data_, capacity_);
-
 			for (size_type i = 0; i < size_; i++) {
-				traits::destroy(data_ + real_index(i));				
+				traits::destroy(alloc_, data_ + real_index(i));				
 			}
+			traits::deallocate(alloc_, data_, capacity_);
 		}
 	}
 
@@ -46,8 +61,41 @@ public:
 	size_type capacity() const noexcept { return capacity_; };
 	bool empty() const noexcept { return size_ == 0; };
 
-	size_type head() const noexcept { return real_index(head_); };
+	size_type head() const noexcept { return head_; };
 	size_type tail() const noexcept { return real_index(head_ + size_ - 1); };
+
+	reference operator[](size_type logical_index) {
+		return data_[real_index(logical_index)];
+	}
+
+	const_reference operator[](size_type logical_index) const {
+		return data_[real_index(logical_index)];
+	}
+
+	void pop_back() { 
+		traits::destroy(alloc_, data_ + real_index(size_ - 1));
+		size_--; 
+	}
+
+	void pop_front() {
+		head_ = (head_ + 1) % capacity_;
+		traits::destroy(alloc_, data_ + head_);
+		size_--;
+	}
+
+	void push_back(const_reference value) {
+		if (size_ >= capacity_) Realloc();
+		traits::construct(alloc_, data_ + tail(), value);
+		size_++;
+	}
+
+	void push_front(const_reference value) {
+		if (size_ >= capacity_) Realloc();
+		size_++;
+		head_ = (head_ + capacity_ - 1) % capacity_;
+		traits::construct(alloc_, data_ + head_, value);
+	}
+
 
 private:
 	T* data_;
