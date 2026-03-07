@@ -1,5 +1,6 @@
 // #include "circular_buffer_iterator.h"
 #include <cstddef>
+#include <iterator>
 #include <memory>
 #include <stdexcept>
 #include <type_traits>
@@ -12,35 +13,56 @@ template<typename U>
 class circular_buffer_iterator {
 public:
 
-	using value_type      = U;
-	using pointer         = U*;
-	using reference       = U&;
-	using size_type       = std::size_t;
+	using value_type        = U;
+	using pointer           = U*;
+	using reference         = U&;
+	using size_type         = std::size_t;
+	using difference_type    = std::ptrdiff_t;
+	using iterator_category = std::random_access_iterator_tag;
 
 public:
-	circular_buffer_iterator(circular_buffer<U>* container, size_type index)
+	circular_buffer_iterator(circular_buffer<std::remove_const_t<U>>* container, size_type index)
 	: container_(container), index_(index) {};
 
 	~circular_buffer_iterator() = default;
 	
 	reference operator*() {
-		return container_->data_[container_->real_index(index_)];
+		return (*container_)[index_];
 	}
 
-	reference operator[](size_type value) {
-		return container_->data_[container_->real_index(value)];
+	reference operator[](difference_type value) {
+		return (*container_)[index_ + value];
 	}
 
-	circular_buffer_iterator operator+(size_type value) {
-		return iterator(*container_, index_ + value);
+	circular_buffer_iterator operator+(size_type value) const {
+		return circular_buffer_iterator(container_, index_ + value);
 	}	
 
-	circular_buffer_iterator operator-(size_type value) {
-		return iterator(*container_, index_ - value);
+	difference_type operator-(const circular_buffer_iterator<U>& other) const {
+		return index_ - other.index_;
 	}	
 
-	reference operator++() { return (*this) + 1; };
-	reference operator--() { return (*this) - 1; };
+	reference operator++() {
+		++index_;	
+		return *this;
+	}
+
+	reference operator++(int) {
+		auto tmp = *this;
+		++index_;	
+		return tmp;
+	}
+
+	reference operator--(int) {
+		auto tmp = *this;
+		--index_;	
+		return tmp;
+	}
+
+	reference operator--() {
+		--index_;	
+		return *this;
+	}
 
 	bool operator==(const circular_buffer_iterator<U>& other) {
 		return index_ == other.index_;
@@ -51,11 +73,11 @@ public:
 	}
 
 	bool operator<(const circular_buffer_iterator<U>& other) {
-		return container_->real_index(index_) < container_->real_index(other.index_);
+		return index_ < other.index_;
 	}
 
 	bool operator>(const circular_buffer_iterator<U>& other) {
-		return container_->real_index(index_) > container_->real_index(other.index_);
+		return index_ > other.index_;
 	}
 
 	bool operator<=(const circular_buffer_iterator<U>& other) {
@@ -171,20 +193,24 @@ public:
 	}
 
 	void pop_front() {
-		head_ = (head_ + 1) % capacity_;
 		traits::destroy(alloc_, data_ + head_);
+		head_ = (head_ + 1) % capacity_;
 		size_--;
 	}
 
 	void push_back(const_reference value) {
-		if (size_ >= capacity_) Realloc();
+		if (size_ >= capacity_ && Extendable) {
+			Realloc();
+			size_++;
+		}
 		traits::construct(alloc_, data_ + tail(), value);
-		size_++;
 	}
 
 	void push_front(const_reference value) {
-		if (size_ >= capacity_) Realloc();
-		size_++;
+		if (size_ >= capacity_ && Extendable) {
+			Realloc();
+			size_++;
+		}
 		head_ = (head_ + capacity_ - 1) % capacity_;
 		traits::construct(alloc_, data_ + head_, value);
 	}
