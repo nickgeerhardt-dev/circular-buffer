@@ -34,11 +34,11 @@ public:
 		return &(**this);
 	}
 
-	reference operator[](difference_type value) {
+	reference operator[](difference_type value) const {
 		return (*container_)[index_ + value];
 	}
 
-	circular_buffer_iterator operator+(size_type value) const {
+	circular_buffer_iterator operator+(difference_type value) const {
 		return circular_buffer_iterator(container_, index_ + value);
 	}	
 
@@ -46,49 +46,49 @@ public:
 		return index_ - other.index_;
 	}	
 
-	reference operator++() {
+	circular_buffer_iterator& operator++() {
 		++index_;	
 		return *this;
 	}
 
-	reference operator++(int) {
+	circular_buffer_iterator operator++(int) {
 		auto tmp = *this;
-		++index_;	
+		++index_;
 		return tmp;
 	}
 
-	reference operator--(int) {
-		auto tmp = *this;
-		--index_;	
-		return tmp;
-	}
-
-	reference operator--() {
+	circular_buffer_iterator& operator--() {
 		--index_;	
 		return *this;
 	}
 
-	bool operator==(const circular_buffer_iterator<U>& other) {
+	circular_buffer_iterator operator--(int) {
+		auto tmp = *this;
+		--index_;
+		return tmp;
+	}
+
+	bool operator==(const circular_buffer_iterator<U>& other) const {
 		return index_ == other.index_;
 	}
 
-	bool operator!=(const circular_buffer_iterator<U>& other) {
+	bool operator!=(const circular_buffer_iterator<U>& other) const {
 		return !((*this) == other);
 	}
 
-	bool operator<(const circular_buffer_iterator<U>& other) {
+	bool operator<(const circular_buffer_iterator<U>& other) const {
 		return index_ < other.index_;
 	}
 
-	bool operator>(const circular_buffer_iterator<U>& other) {
+	bool operator>(const circular_buffer_iterator<U>& other) const {
 		return index_ > other.index_;
 	}
 
-	bool operator<=(const circular_buffer_iterator<U>& other) {
+	bool operator<=(const circular_buffer_iterator<U>& other) const {
 		return !((*this) > other);
 	}
 
-	bool operator>=(const circular_buffer_iterator<U>& other) {
+	bool operator>=(const circular_buffer_iterator<U>& other) const {
 		return !((*this) < other);
 	}
 
