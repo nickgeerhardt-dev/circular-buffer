@@ -26,8 +26,12 @@ public:
 
 	~circular_buffer_iterator() = default;
 	
-	reference operator*() {
+	reference operator*() const {
 		return (*container_)[index_];
+	}
+
+	pointer operator->() const {
+		return &(**this);
 	}
 
 	reference operator[](difference_type value) {
@@ -160,12 +164,25 @@ public:
 	bool empty() const noexcept { return size_ == 0; };
 
 	size_type head() const noexcept { return head_; };
-	size_type tail() const noexcept { return real_index(head_ + size_ - 1); };
+	size_type tail() const noexcept { return real_index(size_); };
+
+	using reverse_iterator = std::reverse_iterator<iterator>;
+	using const_reverse_iterator = std::reverse_iterator<const_iterator>;
 
 	iterator begin() { return iterator(this, 0); };
 	iterator end() { return iterator(this, size_); };
-	const_iterator begin() const { return const_iterator(this, 0); };
-	const_iterator end() const { return const_iterator(this, size_); };
+
+	const_iterator cbegin() const { return const_iterator(this, 0); };
+	const_iterator cend() const { return const_iterator(this, size_); };
+
+    reverse_iterator rbegin() { return reverse_iterator(end()); };
+    reverse_iterator rend() {return reverse_iterator(begin()); };
+
+    const_reverse_iterator rbegin() const { return const_reverse_iterator(end()); };
+    const_reverse_iterator rend() const { return const_reverse_iterator(begin()); };
+
+    const_reverse_iterator crbegin() const { return const_reverse_iterator(end()); };
+    const_reverse_iterator crend() const { return const_reverse_iterator(begin()); };
 
 	reference operator[](size_type logical_index) {
 		return data_[real_index(logical_index)];
