@@ -38,30 +38,64 @@ public:
 		return (*container_)[index_ + value];
 	}
 
+	// it + it
+	circular_buffer_iterator& operator+(const circular_buffer_iterator& other) {
+		index_ += other.index_;
+		return *this;
+	}
+
+	// it + number
 	circular_buffer_iterator operator+(difference_type value) const {
 		return circular_buffer_iterator(container_, index_ + value);
 	}	
 
-	difference_type operator-(const circular_buffer_iterator<U>& other) const {
+	// number + it
+	friend circular_buffer_iterator operator+(difference_type value, const circular_buffer_iterator& it) {
+		return it + value;
+	}
+
+	// it - it
+	difference_type operator-(const circular_buffer_iterator& other) const {
 		return index_ - other.index_;
 	}	
 
+	// it - number
+	circular_buffer_iterator operator-(difference_type value) const {
+		return circular_buffer_iterator(container_, index_ - value);
+	}
+
+	// it += number
+	circular_buffer_iterator& operator+=(difference_type value) {
+		index_ += value;
+		return *this;
+	}
+
+	// it -= number
+	circular_buffer_iterator& operator-=(difference_type value) {
+		index_ -= value;
+		return *this;
+	}
+
+	// it++
 	circular_buffer_iterator& operator++() {
 		++index_;	
 		return *this;
 	}
 
+	// ++it
 	circular_buffer_iterator operator++(int) {
 		auto tmp = *this;
 		++index_;
 		return tmp;
 	}
 
+	// it--
 	circular_buffer_iterator& operator--() {
 		--index_;	
 		return *this;
 	}
 
+	// --it
 	circular_buffer_iterator operator--(int) {
 		auto tmp = *this;
 		--index_;
@@ -164,7 +198,7 @@ public:
 	bool empty() const noexcept { return size_ == 0; };
 
 	size_type head() const noexcept { return head_; };
-	size_type tail() const noexcept { return real_index(size_); };
+	size_type tail() const noexcept { return real_index(size_ - 1); };
 
 	using reverse_iterator = std::reverse_iterator<iterator>;
 	using const_reverse_iterator = std::reverse_iterator<const_iterator>;
@@ -216,18 +250,26 @@ public:
 	}
 
 	void push_back(const_reference value) {
-		if (size_ >= capacity_ && Extendable) {
-			Realloc();
-			size_++;
+		if (size_ >= capacity_) {
+			if constexpr(Extendable) {
+				Realloc();
+			} else {
+				pop_front();
+			}
 		}
-		traits::construct(alloc_, data_ + tail(), value);
+		traits::construct(alloc_, data_ + size_, value);
+		size_++;
 	}
 
 	void push_front(const_reference value) {
-		if (size_ >= capacity_ && Extendable) {
-			Realloc();
-			size_++;
+		if (size_ >= capacity_) {
+			if constexpr(Extendable) {
+				Realloc();
+			} else {
+				pop_back();
+			}
 		}
+		size_++;
 		head_ = (head_ + capacity_ - 1) % capacity_;
 		traits::construct(alloc_, data_ + head_, value);
 	}
