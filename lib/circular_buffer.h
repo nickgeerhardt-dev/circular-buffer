@@ -150,7 +150,7 @@ private:
 	template<typename>
     friend class circular_buffer_iterator;
 
-	constexpr size_type real_index(size_type logical_index) noexcept {
+	constexpr size_type real_index(size_type logical_index) const noexcept {
 		return (head_ + logical_index) % capacity_;
 	}
 
@@ -254,7 +254,7 @@ public:
 				pop_front();
 			}
 		}
-		traits::construct(alloc_, data_ + size_, value);
+		traits::construct(alloc_, data_ + real_index(size_), value);
 		size_++;
 	}
 
@@ -266,9 +266,9 @@ public:
 				pop_back();
 			}
 		}
-		size_++;
-		head_ = (head_ + capacity_ - 1) % capacity_;
 		traits::construct(alloc_, data_ + head_, value);
+		head_ = (head_ + capacity_ - 1) % capacity_;
+		size_++;
 	}
 
 	void clear() {
