@@ -175,6 +175,7 @@ public:
 	: head_(0), size_(0)
 	, capacity_(capacity)
 	, alloc_() {
+		if (capacity_ == 0) throw std::invalid_argument("[circular_buffer::constructor] Capacity cannot be zero");
 		data_ = traits::allocate(alloc_, capacity_);
 	}
 	
@@ -201,23 +202,41 @@ public:
 
 	reference at(size_type logical_index) {
 		if (logical_index >= size_)
-			throw std::out_of_range("Index out of range");
+			throw std::out_of_range("[circular_buffer::at] Index out of range");
 		return data_[real_index(logical_index)];
 	}
 
 	const_reference at(size_type logical_index) const {
 		if (logical_index >= size_)
-			throw std::out_of_range("Index out of range");
+			throw std::out_of_range("[circular_buffer::at] Index out of range");
 		return data_[real_index(logical_index)];
 	}
 
 	size_type head() const noexcept { return head_; }; // first index
-	size_type tail() const noexcept { return real_index(size_ - 1); }; // last index
+	size_type tail() const { // last index
+		if (empty()) throw std::out_of_range("[circular_buffer::tail] Container is empty");
+		return real_index(size_ - 1);
+	}
 
-	reference front() { return (*this)[0]; }; // first elem 
-	reference back() { return (*this)[size_ - 1]; }; // last elem 
-	const_reference front() const { return (*this)[0]; };
-	const_reference back() const { return (*this)[size_ - 1]; };
+	reference front() { // first elem 
+		if (empty()) throw std::out_of_range("[circular_buffer::front] Container is empty");
+		return data_[head_];
+	}
+	
+	reference back() { // last elem 
+		if (empty()) throw std::out_of_range("[circular_buffer::back] Container is empty");
+		return data_[real_index(size_ - 1)];
+	}
+
+	const_reference front() const {
+		if (empty()) throw std::out_of_range("[circular_buffer::front] Container is empty");
+		return data_[head_]; 
+	}
+
+	const_reference back() const {
+		if (empty()) throw std::out_of_range("[circular_buffer::back] Container is empty");
+		return data_[real_index(size_ - 1)];
+	}
 
 	using reverse_iterator = std::reverse_iterator<iterator>;
 	using const_reverse_iterator = std::reverse_iterator<const_iterator>;
@@ -236,17 +255,20 @@ public:
     const_reverse_iterator crend() const { return const_reverse_iterator(begin()); };
 
 	void pop_back() {
+		if (empty()) throw std::out_of_range("[circular_buffer::pop_back] Container is empty");
 		traits::destroy(alloc_, data_ + real_index(size_ - 1));
 		size_--; 
 	}
 
 	void pop_front() {
+		if (empty()) throw std::out_of_range("[circular_buffer::pop_front] Container is empty");
 		traits::destroy(alloc_, data_ + head_);
 		head_ = (head_ + 1) % capacity_;
 		size_--;
 	}
 
 	void push_back(const_reference value) {
+		if (empty()) throw std::out_of_range("[circular_buffer::push_back] Container is empty");
 		if (size_ >= capacity_) {
 			if constexpr(Extendable) {
 				Realloc();
@@ -259,6 +281,7 @@ public:
 	}
 
 	void push_front(const_reference value) {
+		if (empty()) throw std::out_of_range("[circular_buffer::push_front] Container is empty");
 		if (size_ >= capacity_) {
 			if constexpr(Extendable) {
 				Realloc();
