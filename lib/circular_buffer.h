@@ -156,7 +156,7 @@ private:
 	template<typename>
     friend class circular_buffer_iterator;
 
-	size_type real_index(size_type logical_index) {
+	constexpr size_type real_index(size_type logical_index) noexcept {
 		return (head_ + logical_index) % capacity_;
 	}
 
@@ -197,27 +197,6 @@ public:
 	size_type capacity() const noexcept { return capacity_; };
 	bool empty() const noexcept { return size_ == 0; };
 
-	size_type head() const noexcept { return head_; };
-	size_type tail() const noexcept { return real_index(size_ - 1); };
-
-	using reverse_iterator = std::reverse_iterator<iterator>;
-	using const_reverse_iterator = std::reverse_iterator<const_iterator>;
-
-	iterator begin() { return iterator(this, 0); };
-	iterator end() { return iterator(this, size_); };
-
-	const_iterator cbegin() const { return const_iterator(this, 0); };
-	const_iterator cend() const { return const_iterator(this, size_); };
-
-    reverse_iterator rbegin() { return reverse_iterator(end()); };
-    reverse_iterator rend() {return reverse_iterator(begin()); };
-
-    const_reverse_iterator rbegin() const { return const_reverse_iterator(end()); };
-    const_reverse_iterator rend() const { return const_reverse_iterator(begin()); };
-
-    const_reverse_iterator crbegin() const { return const_reverse_iterator(end()); };
-    const_reverse_iterator crend() const { return const_reverse_iterator(begin()); };
-
 	reference operator[](size_type logical_index) {
 		return data_[real_index(logical_index)];
 	}
@@ -237,6 +216,30 @@ public:
 			throw std::out_of_range("Index out of range");
 		return data_[real_index(logical_index)];
 	}
+
+	size_type head() const noexcept { return head_; }; // first index
+	size_type tail() const noexcept { return real_index(size_ - 1); }; // last index
+
+	reference front() { return (*this)[0]; }; // first elem 
+	reference back() { return (*this)[size_ - 1]; }; // last elem 
+	const_reference front() const { return (*this)[0]; };
+	const_reference back() const { return (*this)[size_ - 1]; };
+
+	using reverse_iterator = std::reverse_iterator<iterator>;
+	using const_reverse_iterator = std::reverse_iterator<const_iterator>;
+
+	iterator begin() { return iterator(this, 0); }; // first iterator
+	iterator end() { return iterator(this, size_); }; // last iterator
+
+	const_iterator cbegin() const { return const_iterator(this, 0); };
+	const_iterator cend() const { return const_iterator(this, size_); };
+    reverse_iterator rbegin() { return reverse_iterator(end()); };
+    reverse_iterator rend() {return reverse_iterator(begin()); };
+
+    const_reverse_iterator rbegin() const { return const_reverse_iterator(end()); };
+    const_reverse_iterator rend() const { return const_reverse_iterator(begin()); };
+    const_reverse_iterator crbegin() const { return const_reverse_iterator(end()); };
+    const_reverse_iterator crend() const { return const_reverse_iterator(begin()); };
 
 	void pop_back() {
 		traits::destroy(alloc_, data_ + real_index(size_ - 1));
@@ -274,6 +277,15 @@ public:
 		traits::construct(alloc_, data_ + head_, value);
 	}
 
+	void clear() {
+		for (size_type i = 0; i < size_; i++)
+			traits::destroy(alloc_, data_ + real_index(i));
+		size_ = 0;
+		head_ = 0;
+	}
+	
+	// insert()
+	
 private:
 
 	T* data_;
