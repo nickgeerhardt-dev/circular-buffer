@@ -1,4 +1,3 @@
-// #include "circular_buffer_iterator.h"
 #include <cstddef>
 #include <iterator>
 #include <memory>
@@ -105,11 +104,11 @@ public:
 	}
 
 	bool operator<(const circular_buffer_iterator<U>& other) const {
-		return index_ < other.index_;
+		return container_ == other.container_ && index_ < other.index_;
 	}
 
 	bool operator>(const circular_buffer_iterator<U>& other) const {
-		return index_ > other.index_;
+		return container_ == other.container_ && index_ > other.index_;
 	}
 
 	bool operator<=(const circular_buffer_iterator<U>& other) const {
@@ -171,14 +170,32 @@ private:
 
 public:
 
-    circular_buffer(size_t capacity)
+	explicit circular_buffer(const Allocator& alloc)
+	: data_(nullptr)
+	, head_(0) , size_(0)
+	, capacity_(0)
+	, alloc_(alloc) {}
+
+    explicit circular_buffer(size_t capacity)
 	: head_(0), size_(0)
 	, capacity_(capacity)
 	, alloc_() {
 		if (capacity_ == 0) throw std::invalid_argument("[circular_buffer::constructor] Capacity cannot be zero");
 		data_ = traits::allocate(alloc_, capacity_);
 	}
-	
+
+    circular_buffer(size_t capacity, const_reference value)
+	: head_(0), size_(capacity)
+	, capacity_(capacity)
+	, alloc_() {
+		if (capacity_ == 0) throw std::invalid_argument("[circular_buffer::constructor] Capacity cannot be zero");
+		data_ = traits::allocate(alloc_, capacity_);
+
+		for (size_type i = 0; i < capacity_; i++)
+			traits::construct(alloc_, data_ + i, value);
+	}
+
+
     ~circular_buffer() {
 		if (data_) {
 			for (size_type i = 0; i < size_; i++) {
@@ -241,13 +258,15 @@ public:
 	using reverse_iterator = std::reverse_iterator<iterator>;
 	using const_reverse_iterator = std::reverse_iterator<const_iterator>;
 
-	iterator begin() { return iterator(this, 0); }; // first iterator
-	iterator end() { return iterator(this, size_); }; // last iterator
+	iterator begin() noexcept { return iterator(this, 0); }; // first iterator
+	iterator end() noexcept { return iterator(this, size_); }; // last iterator
+	const_iterator begin() const noexcept { return const_iterator(this, 0); };
+	const_iterator end() const noexcept { return const_iterator(this, size_); };
 
-	const_iterator cbegin() const { return const_iterator(this, 0); };
-	const_iterator cend() const { return const_iterator(this, size_); };
-    reverse_iterator rbegin() { return reverse_iterator(end()); };
-    reverse_iterator rend() {return reverse_iterator(begin()); };
+	const_iterator cbegin() const noexcept { return const_iterator(this, 0); };
+	const_iterator cend() const noexcept { return const_iterator(this, size_); };
+    reverse_iterator rbegin() noexcept { return reverse_iterator(end()); };
+    reverse_iterator rend() noexcept {return reverse_iterator(begin()); };
 
     const_reverse_iterator rbegin() const { return const_reverse_iterator(end()); };
     const_reverse_iterator rend() const { return const_reverse_iterator(begin()); };
@@ -304,7 +323,24 @@ public:
 	pointer data() noexcept { return data_; };
 	const_pointer data() const noexcept { return data_; };
 	
+	size_type max_size() const { return traits::max_size(alloc_); };
 	// insert()
+	
+	bool operator==(const circular_buffer& other) {
+		if (!(head_ == other.head_
+			&& size_ == other.size_ 
+			&& capacity_ == other.capacity_))
+			return false;
+
+		for (size_type i = 0; i < size_; i++)
+			if ((*this)[i] != other[i]) return false;
+
+		return true;
+	}
+
+	bool operator!=(const circular_buffer& other) {
+		return !(*this == other);
+	}
 	
 private:
 
