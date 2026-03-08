@@ -38,12 +38,6 @@ public:
 		return (*container_)[index_ + value];
 	}
 
-	// it + it
-	circular_buffer_iterator& operator+(const circular_buffer_iterator& other) {
-		index_ += other.index_;
-		return *this;
-	}
-
 	// it + number
 	circular_buffer_iterator operator+(difference_type value) const {
 		return circular_buffer_iterator(container_, index_ + value);
@@ -103,7 +97,7 @@ public:
 	}
 
 	bool operator==(const circular_buffer_iterator<U>& other) const {
-		return index_ == other.index_;
+		return container_ == other.container_ && index_ == other.index_;
 	}
 
 	bool operator!=(const circular_buffer_iterator<U>& other) const {
@@ -283,6 +277,9 @@ public:
 		size_ = 0;
 		head_ = 0;
 	}
+
+	pointer data() noexcept { return data_; };
+	const_pointer data() const noexcept { return data_; };
 	
 	// insert()
 	
