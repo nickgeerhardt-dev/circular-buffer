@@ -155,7 +155,7 @@ private:
 	}
 
 	void Realloc() {
-		size_type new_cap = capacity_ < 8 ? 8 : (capacity_ * 2);
+		size_type new_cap = capacity_ * 2;
 		pointer new_data = traits::allocate(alloc_, new_cap);
 		
 		for (size_type i = 0; i < size_; i++) {
@@ -171,14 +171,21 @@ private:
 
 public:
 
-	circular_buffer(const Allocator& alloc)
+	explicit circular_buffer()
+		: data_(nullptr)
+		, head_(0)
+		, size_(0)
+		, capacity_(0)
+		, alloc_() {}
+
+	explicit circular_buffer(const Allocator& alloc)
 		: data_(nullptr)
 		, head_(0)
 		, size_(0)
 		, capacity_(0)
 		, alloc_(alloc) {}
 
-    circular_buffer(size_t capacity)
+    explicit circular_buffer(size_t capacity)
 		: data_(nullptr)
 		, head_(0)
 		, size_(0)
@@ -434,6 +441,8 @@ public:
 		size_ = 0;
 		head_ = 0;
 	}
+
+	allocator_type get_allocator() const noexcept { return alloc_; };
 
 	pointer data() noexcept { return data_; };
 	const_pointer data() const noexcept { return data_; };
