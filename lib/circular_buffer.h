@@ -1,4 +1,5 @@
 #include <cstddef>
+#include <initializer_list>
 #include <iterator>
 #include <memory>
 #include <stdexcept>
@@ -170,13 +171,13 @@ private:
 
 public:
 
-	explicit circular_buffer(const Allocator& alloc)
+	circular_buffer(const Allocator& alloc)
 	: data_(nullptr)
 	, head_(0) , size_(0)
 	, capacity_(0)
 	, alloc_(alloc) {}
 
-    explicit circular_buffer(size_t capacity)
+    circular_buffer(size_t capacity)
 	: head_(0), size_(0)
 	, capacity_(capacity)
 	, alloc_() {
@@ -195,7 +196,6 @@ public:
 			traits::construct(alloc_, data_ + i, value);
 	}
 
-
     ~circular_buffer() {
 		if (data_) {
 			for (size_type i = 0; i < size_; i++) {
@@ -203,6 +203,83 @@ public:
 			}
 			traits::deallocate(alloc_, data_, capacity_);
 		}
+	}
+
+    circular_buffer(const circular_buffer& other)
+	: head_(other.head_), size_(other.size_)
+	, capacity_(other.capacity_)
+	, alloc_(other.alloc_) {
+		if (capacity_ == 0) throw std::invalid_argument("[circular_buffer::constructor] Capacity cannot be zero");
+		data_ = traits::allocate(alloc_, capacity_);
+
+		for (size_type i = 0; i < capacity_; i++)
+			data_[i] = other[i];
+	}
+
+    circular_buffer(const circular_buffer&& other) noexcept 
+	: head_(std::move(other.head_)), size_(std::move(other.size_))
+	, capacity_(std::move(other.capacity_))
+	, alloc_(std::move(other.alloc_)) {
+		if (capacity_ == 0) throw std::invalid_argument("[circular_buffer::constructor] Capacity cannot be zero");
+		data_ = traits::allocate(alloc_, capacity_);
+
+		for (size_type i = 0; i < capacity_; i++)
+			data_[i] = std::move(other[i]);
+	}
+
+    circular_buffer(const circular_buffer&& other, const Allocator& alloc) noexcept 
+	: head_(std::move(other.head_))
+	, size_(std::move(other.size_))
+	, capacity_(std::move(other.capacity_))
+	, alloc_(alloc) {
+		if (capacity_ == 0) throw std::invalid_argument("[circular_buffer::constructor] Capacity cannot be zero");
+		data_ = traits::allocate(alloc_, capacity_);
+
+		for (size_type i = 0; i < capacity_; i++)
+			data_[i] = std::move(other[i]);
+	}
+	
+	circular_buffer(std::initializer_list<T> list)
+	: head_(0)
+	, size_(list.size())
+	, capacity_(list.size())
+	, alloc_() {
+		if (capacity_ == 0) throw std::invalid_argument("[circular_buffer::constructor] Capacity cannot be zero");
+		data_ = traits::allocate(alloc_, capacity_);
+
+		size_type i = 0;
+		for (const auto& n : list)
+			traits::construct(alloc_, data_ + (i++), n);
+	}
+
+	circular_buffer& operator=(const circular_buffer& other) {
+		if (this == &other) return *this;
+
+		head_     = other.head_;
+		size_     = other.size_;
+		capacity_ = other.capacity_;
+		alloc_    = other.alloc_;
+		
+		data_ = traits::allocate(alloc_, capacity_);
+		for (size_type i = 0; i < capacity_; i++)
+			data_[i] = other[i];
+
+		return *this;
+	}
+
+	circular_buffer& operator=(const circular_buffer&& other) noexcept {
+		if (this == &other) return *this;
+
+		head_     = other.head_;
+		size_     = other.size_;
+		capacity_ = other.capacity_;
+		alloc_    = other.alloc_;
+		
+		data_ = traits::allocate(alloc_, capacity_);
+		for (size_type i = 0; i < capacity_; i++)
+			data_[i] = std::move(other[i]);
+
+		return *this;
 	}
 
 	size_type size() const noexcept { return size_; };
@@ -287,7 +364,6 @@ public:
 	}
 
 	void push_back(const_reference value) {
-		if (empty()) throw std::out_of_range("[circular_buffer::push_back] Container is empty");
 		if (size_ >= capacity_) {
 			if constexpr(Extendable) {
 				Realloc();
@@ -300,7 +376,6 @@ public:
 	}
 
 	void push_front(const_reference value) {
-		if (empty()) throw std::out_of_range("[circular_buffer::push_front] Container is empty");
 		if (size_ >= capacity_) {
 			if constexpr(Extendable) {
 				Realloc();
@@ -308,8 +383,8 @@ public:
 				pop_back();
 			}
 		}
-		traits::construct(alloc_, data_ + head_, value);
 		head_ = (head_ + capacity_ - 1) % capacity_;
+		traits::construct(alloc_, data_ + head_, value);
 		size_++;
 	}
 
