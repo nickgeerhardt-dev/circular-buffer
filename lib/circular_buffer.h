@@ -435,43 +435,6 @@ public:
 		size_++;
 	}
 
-	void clear() {
-		for (size_type i = 0; i < size_; i++)
-			traits::destroy(alloc_, data_ + real_index(i));
-		size_ = 0;
-		head_ = 0;
-	}
-
-	allocator_type get_allocator() const noexcept { return alloc_; };
-
-	pointer data() noexcept { return data_; };
-	const_pointer data() const noexcept { return data_; };
-	
-	size_type max_size() const { return traits::max_size(alloc_); };
-
-	iterator insert(const_iterator pos, const_reference value) {
-		size_type index = pos - cbegin();
-
-		if (size_ >= capacity_) {
-			if constexpr(Extendable) Realloc();
-			else pop_back();
-		}
-
-		for (size_type i = size_; i > index; i--)
-			(*this)[i] = (*this)[i - 1];
-
-		(*this)[index] = value;
-		size_++;
-		return iterator(this, index);
-	}
-
-	iterator insert(const_iterator pos, size_type count, const_reference value) {
-		size_type index = pos - cbegin();
-		for (size_type i = 0; i < count; i++)
-			insert(cbegin() + index + i, value);
-		return iterator(this, index);
-	}
-	
 	bool operator==(const circular_buffer& other) {
 		if (!(head_ == other.head_
 			&& size_ == other.size_ 
@@ -486,6 +449,63 @@ public:
 
 	bool operator!=(const circular_buffer& other) {
 		return !(*this == other);
+	}
+	
+	void clear() {
+		for (size_type i = 0; i < size_; i++)
+			traits::destroy(alloc_, data_ + real_index(i));
+		size_ = 0;
+		head_ = 0;
+	}
+
+	iterator erase(const_iterator pos1, const_iterator pos2) {
+		if (pos1 == pos2) return;
+
+		size_type start_index = pos1 - cbegin();
+		size_type end_index   = pos2 - cbegin();
+		size_type count       = end_index - start_index;
+
+		for (size_type i = 0; i < count; ++i)
+			traits::destroy(alloc_, data_ + real_index(start_index + i));
+
+		for (size_type i = start_index; i < size_ - count; ++i)
+			(*this)[i] = std::move((*this)[i + count]);
+
+		size_ -= count;
+		return iterator(this, start_index);
+	}
+
+	iterator erase(const_iterator pos) {
+		return erase(pos, pos + 1);
+	}
+
+	pointer data() noexcept { return data_; };
+	const_pointer data() const noexcept { return data_; };
+	
+	allocator_type get_allocator() const noexcept { return alloc_; };
+	size_type max_size() const { return traits::max_size(alloc_); };
+
+	iterator insert(const_iterator pos, const_reference value) {
+		size_type index = pos - cbegin();
+
+		if (size_ >= capacity_) {
+			if constexpr(Extendable) Realloc();
+			else pop_back();
+		}
+
+		for (size_type i = size_; i > index; i--)
+			(*this)[i] = std::move((*this)[i - 1]);
+
+		(*this)[index] = value;
+		size_++;
+		return iterator(this, index);
+	}
+
+	iterator insert(const_iterator pos, size_type count, const_reference value) {
+		size_type index = pos - cbegin();
+		for (size_type i = 0; i < count; i++)
+			insert(cbegin() + index + i, value);
+		return iterator(this, index);
 	}
 	
 private:
