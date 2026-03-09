@@ -17,7 +17,7 @@ public:
 	using reference       = T&;
 	using const_reference = const T&;
 	using iterator        = circular_buffer_iterator<T>;
-	using const_iterator  = circular_buffer_iterator<const T>;
+	using const_iterator  = const_circular_buffer_iterator<T>;
 	using difference_type = std::ptrdiff_t;
 	using size_type       = std::size_t;
 	using allocator_type  = Allocator;

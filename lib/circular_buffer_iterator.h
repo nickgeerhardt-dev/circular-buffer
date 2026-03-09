@@ -1,7 +1,8 @@
+#pragma once
+
 #include <cstddef>
 #include <iterator>
 #include <memory>
-#include <type_traits>
 
 template<typename T, bool Extendable = false, typename Allocator = std::allocator<T>>
 class circular_buffer;
@@ -18,16 +19,8 @@ public:
 	using iterator_category = std::random_access_iterator_tag;
 
 public:
-	circular_buffer_iterator(circular_buffer<std::remove_const_t<U>>* container, size_type index)
+	circular_buffer_iterator(circular_buffer<U>* container, size_type index)
 	: container_(container), index_(index) {};
-
-    circular_buffer_iterator(const circular_buffer<std::remove_const_t<U>>* container, size_type index)
-        : container_(const_cast<circular_buffer<std::remove_const_t<U>>*>(container)), index_(index) {}
-
-    template<typename V = U,
-             typename = std::enable_if_t<std::is_const_v<V>>>
-    circular_buffer_iterator(const circular_buffer_iterator<std::remove_const_t<U>>& other)
-        : container_(other.container_), index_(other.index_) {}
 
 	~circular_buffer_iterator() = default;
 	
@@ -130,6 +123,115 @@ private:
 	template<typename, bool, typename>
     friend class circular_buffer;
 
-    circular_buffer<std::remove_const_t<U>>* container_;
+    circular_buffer<U>* container_;
+    size_type index_;
+};
+
+template<typename U>
+class const_circular_buffer_iterator {
+public:
+
+    using value_type        = U;
+    using pointer           = const U*;
+    using reference         = const U&;
+    using size_type         = std::size_t;
+    using difference_type   = std::ptrdiff_t;
+    using iterator_category = std::random_access_iterator_tag;
+
+public:
+    const_circular_buffer_iterator(const circular_buffer<U>* container, size_type index)
+        : container_(container), index_(index) {}
+
+    ~const_circular_buffer_iterator() = default;
+
+    reference operator*() const {
+        return (*container_)[container_->real_index(index_)];
+    }
+
+    pointer operator->() const {
+        return &(**this);
+    }
+
+    reference operator[](difference_type value) const {
+        return (*container_)[container_->real_index(index_ + value)];
+    }
+
+    const_circular_buffer_iterator operator+(difference_type value) const {
+        return const_circular_buffer_iterator(container_, index_ + value);
+    }
+
+    friend const_circular_buffer_iterator operator+(difference_type value, const const_circular_buffer_iterator& it) {
+        return it + value;
+    }
+
+    const_circular_buffer_iterator operator-(difference_type value) const {
+        return const_circular_buffer_iterator(container_, index_ - value);
+    }
+
+    difference_type operator-(const const_circular_buffer_iterator& other) const {
+        return index_ - other.index_;
+    }
+
+    const_circular_buffer_iterator& operator+=(difference_type value) {
+        index_ += value;
+        return *this;
+    }
+
+    const_circular_buffer_iterator& operator-=(difference_type value) {
+        index_ -= value;
+        return *this;
+    }
+
+    const_circular_buffer_iterator& operator++() {
+        ++index_;
+        return *this;
+    }
+
+    const_circular_buffer_iterator operator++(int) {
+        auto tmp = *this;
+        ++index_;
+        return tmp;
+    }
+
+    const_circular_buffer_iterator& operator--() {
+        --index_;
+        return *this;
+    }
+
+    const_circular_buffer_iterator operator--(int) {
+        auto tmp = *this;
+        --index_;
+        return tmp;
+    }
+
+    bool operator==(const const_circular_buffer_iterator& other) const {
+        return container_ == other.container_ && index_ == other.index_;
+    }
+
+    bool operator!=(const const_circular_buffer_iterator& other) const {
+        return !(*this == other);
+    }
+
+    bool operator<(const const_circular_buffer_iterator& other) const {
+        return container_ == other.container_ && index_ < other.index_;
+    }
+
+    bool operator>(const const_circular_buffer_iterator& other) const {
+        return container_ == other.container_ && index_ > other.index_;
+    }
+
+    bool operator<=(const const_circular_buffer_iterator& other) const {
+        return !(*this > other);
+    }
+
+    bool operator>=(const const_circular_buffer_iterator& other) const {
+        return !(*this < other);
+    }
+
+private:
+    template<typename, bool, typename>
+    friend class circular_buffer;
+
+    const circular_buffer<U>* container_;
     size_type index_;
 };
