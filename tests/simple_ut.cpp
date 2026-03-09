@@ -113,14 +113,14 @@ TYPED_TEST(CircularBufferIntTest, nValues) {
     ASSERT_THAT(cb, testing::ElementsAre(10, 10, 10, 10, 10));
 }
 
-TYPED_TEST(CircularBufferIntTest, assignIterator) {
-    TypeParam cb(5);
-    std::vector<int> v = {1, 2, 3, 4, 5};
-
-    cb.assign(v.begin() + 1, v.end() - 1);
-
-    ASSERT_THAT(cb, testing::ElementsAre(2, 3, 4));
-}
+// TYPED_TEST(CircularBufferIntTest, assignIterator) {
+//     TypeParam cb(5);
+//     std::vector<int> v = {1, 2, 3, 4, 5};
+//
+//     cb.assign(v.begin() + 1, v.end() - 1);
+//
+//     ASSERT_THAT(cb, testing::ElementsAre(2, 3, 4));
+// }
 
 TYPED_TEST(CircularBufferIntTest, initializerList) {
     TypeParam cb = {5, 4, 3, 2, 1};

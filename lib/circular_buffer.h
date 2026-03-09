@@ -441,12 +441,21 @@ public:
 	size_type max_size() const { return traits::max_size(alloc_); };
 
 	iterator insert(const_iterator pos, const T& value) {
-		size_type index = pos - begin();
+		size_type index = pos - cbegin();
 
-		if (size_ == capacity_)
-			throw std::overflow_error("[circular_buffer::insert] Container is full");
-
-		for (size_type i = size_; i > index; --i) {
+		if (size_ >= capacity_) {
+			if constexpr(Extendable) {
+				Realloc();
+			} else {
+				if (index == 0) {
+					pop_back();
+				} else {
+					pop_front();
+					index--;
+				}
+			}
+		}
+		for (size_type i = size_; i > index; i--) {
 			size_type to   = real_index(i);
 			size_type from = real_index(i - 1);
 
