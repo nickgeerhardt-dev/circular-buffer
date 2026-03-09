@@ -17,7 +17,7 @@ public:
 	using pointer           = U*;
 	using reference         = U&;
 	using size_type         = std::size_t;
-	using difference_type    = std::ptrdiff_t;
+	using difference_type   = std::ptrdiff_t;
 	using iterator_category = std::random_access_iterator_tag;
 
 public:
@@ -172,29 +172,52 @@ private:
 public:
 
 	circular_buffer(const Allocator& alloc)
-	: data_(nullptr)
-	, head_(0) , size_(0)
-	, capacity_(0)
-	, alloc_(alloc) {}
+		: data_(nullptr)
+		, head_(0)
+		, size_(0)
+		, capacity_(0)
+		, alloc_(alloc) {}
 
     circular_buffer(size_t capacity)
-	: head_(0), size_(0)
-	, capacity_(capacity)
-	, alloc_() {
-		if (capacity_ == 0) throw std::invalid_argument("[circular_buffer::constructor] Capacity cannot be zero");
-		data_ = traits::allocate(alloc_, capacity_);
+		: data_(nullptr)
+		, head_(0)
+		, size_(0)
+		, capacity_(capacity)
+		, alloc_() 
+	{
+		if (capacity_ > 0)
+			data_ = traits::allocate(alloc_, capacity_);
 	}
 
     circular_buffer(size_t capacity, const_reference value)
-	: head_(0), size_(capacity)
-	, capacity_(capacity)
-	, alloc_() {
-		if (capacity_ == 0) throw std::invalid_argument("[circular_buffer::constructor] Capacity cannot be zero");
-		data_ = traits::allocate(alloc_, capacity_);
+		: data_(nullptr)
+		, head_(0)
+		, size_(capacity)
+		, capacity_(capacity)
+		, alloc_() 
+	{
+		if (capacity_ > 0)
+			data_ = traits::allocate(alloc_, capacity_);
 
-		for (size_type i = 0; i < capacity_; i++)
+		for (size_type i = 0; i < size_; i++)
 			traits::construct(alloc_, data_ + i, value);
 	}
+	
+	circular_buffer(std::initializer_list<T> list)
+		: data_(nullptr)
+		, head_(0)
+		, size_(list.size())
+		, capacity_(list.size())
+		, alloc_() 
+	{
+		if (capacity_ > 0)
+			data_ = traits::allocate(alloc_, capacity_);
+
+		size_type i = 0;
+		for (const auto& n : list)
+			traits::construct(alloc_, data_ + (i++), n);
+	}
+
 
     ~circular_buffer() {
 		if (data_) {
@@ -206,54 +229,55 @@ public:
 	}
 
     circular_buffer(const circular_buffer& other)
-	: head_(other.head_), size_(other.size_)
-	, capacity_(other.capacity_)
-	, alloc_(other.alloc_) {
-		if (capacity_ == 0) throw std::invalid_argument("[circular_buffer::constructor] Capacity cannot be zero");
-		data_ = traits::allocate(alloc_, capacity_);
+		: data_(nullptr)
+		, head_(other.head_)
+		, size_(other.size_)
+		, capacity_(other.capacity_)
+		, alloc_(other.alloc_) 
+	{
+		if (capacity_ > 0)
+			data_ = traits::allocate(alloc_, capacity_);
 
-		for (size_type i = 0; i < capacity_; i++)
-			data_[i] = other[i];
+		for (size_type i = 0; i < size_; i++)
+			traits::construct(alloc_, data_ + real_index(i), other[i]);
 	}
 
-    circular_buffer(const circular_buffer&& other) noexcept 
-	: head_(std::move(other.head_)), size_(std::move(other.size_))
-	, capacity_(std::move(other.capacity_))
-	, alloc_(std::move(other.alloc_)) {
-		if (capacity_ == 0) throw std::invalid_argument("[circular_buffer::constructor] Capacity cannot be zero");
-		data_ = traits::allocate(alloc_, capacity_);
-
-		for (size_type i = 0; i < capacity_; i++)
-			data_[i] = std::move(other[i]);
+    circular_buffer(circular_buffer&& other) noexcept 
+		: data_(other.data_)
+		, head_(other.head_)
+		, size_(other.size_)
+		, capacity_(other.capacity_)
+		, alloc_(std::move(other.alloc_))
+	{
+		other.data_     = nullptr;
+		other.head_     = 0;
+		other.size_     = 0;
+		other.capacity_ = 0;
 	}
 
-    circular_buffer(const circular_buffer&& other, const Allocator& alloc) noexcept 
-	: head_(std::move(other.head_))
-	, size_(std::move(other.size_))
-	, capacity_(std::move(other.capacity_))
-	, alloc_(alloc) {
-		if (capacity_ == 0) throw std::invalid_argument("[circular_buffer::constructor] Capacity cannot be zero");
-		data_ = traits::allocate(alloc_, capacity_);
+	circular_buffer(circular_buffer&& other, const Allocator& alloc) noexcept 
+		: data_(nullptr)
+		, head_(other.head_)
+		, size_(other.size_)
+		, capacity_(other.capacity_)
+		, alloc_(alloc)
+	{
+		if (capacity_ > 0)
+			traits::allocate(alloc_, data_, capacity_);
 
-		for (size_type i = 0; i < capacity_; i++)
-			data_[i] = std::move(other[i]);
+		for (size_type i = 0; i < size_; i++)
+			traits::construct(alloc_, data_ + real_index(i), std::move(other[i]));			
 	}
 	
-	circular_buffer(std::initializer_list<T> list)
-	: head_(0)
-	, size_(list.size())
-	, capacity_(list.size())
-	, alloc_() {
-		if (capacity_ == 0) throw std::invalid_argument("[circular_buffer::constructor] Capacity cannot be zero");
-		data_ = traits::allocate(alloc_, capacity_);
-
-		size_type i = 0;
-		for (const auto& n : list)
-			traits::construct(alloc_, data_ + (i++), n);
-	}
-
 	circular_buffer& operator=(const circular_buffer& other) {
 		if (this == &other) return *this;
+		
+		if (data_) {
+			for (size_type i = 0; i < size_; i++) {
+				traits::destroy(alloc_, data_ + real_index(i));				
+			}
+			traits::deallocate(alloc_, data_, capacity_);
+		}
 
 		head_     = other.head_;
 		size_     = other.size_;
@@ -261,23 +285,25 @@ public:
 		alloc_    = other.alloc_;
 		
 		data_ = traits::allocate(alloc_, capacity_);
-		for (size_type i = 0; i < capacity_; i++)
+		for (size_type i = 0; i < size_; i++)
 			data_[i] = other[i];
 
 		return *this;
 	}
 
-	circular_buffer& operator=(const circular_buffer&& other) noexcept {
+	circular_buffer& operator=(circular_buffer&& other) noexcept {
 		if (this == &other) return *this;
 
 		head_     = other.head_;
 		size_     = other.size_;
 		capacity_ = other.capacity_;
 		alloc_    = other.alloc_;
-		
-		data_ = traits::allocate(alloc_, capacity_);
-		for (size_type i = 0; i < capacity_; i++)
-			data_[i] = std::move(other[i]);
+		data_     = other.data_;
+
+		other.head_     = 0;
+		other.size_     = 0;
+		other.capacity_ = 0;
+		other.data_     = nullptr;
 
 		return *this;
 	}
