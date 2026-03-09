@@ -449,32 +449,26 @@ public:
 	
 	size_type max_size() const { return traits::max_size(alloc_); };
 
-	iterator insert(const_iterator pos, const T& value) {
+	iterator insert(const_iterator pos, const_reference value) {
 		size_type index = pos - cbegin();
 
 		if (size_ >= capacity_) {
-			if constexpr(Extendable) {
-				Realloc();
-			} else {
-				if (index == 0) {
-					pop_back();
-				} else {
-					pop_front();
-					index--;
-				}
-			}
-		}
-		for (size_type i = size_; i > index; i--) {
-			size_type to   = real_index(i);
-			size_type from = real_index(i - 1);
-
-			traits::construct(alloc_, data_ + to, std::move(data_[from]));
-			traits::destroy(alloc_, data_ + from);
+			if constexpr(Extendable) Realloc();
+			else pop_back();
 		}
 
-		traits::construct(alloc_, data_ + real_index(index), value);
+		for (size_type i = size_; i > index; i--)
+			(*this)[i] = (*this)[i - 1];
+
+		(*this)[index] = value;
 		size_++;
+		return iterator(this, index);
+	}
 
+	iterator insert(const_iterator pos, size_type count, const_reference value) {
+		size_type index = pos - cbegin();
+		for (size_type i = 0; i < count; i++)
+			insert(cbegin() + index + i, value);
 		return iterator(this, index);
 	}
 	
