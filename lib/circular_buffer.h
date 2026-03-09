@@ -196,11 +196,12 @@ public:
 		, capacity_(capacity)
 		, alloc_() 
 	{
-		if (capacity_ > 0)
+		if (capacity_ > 0) {
 			data_ = traits::allocate(alloc_, capacity_);
 
-		for (size_type i = 0; i < size_; i++)
-			traits::construct(alloc_, data_ + i, value);
+			for (size_type i = 0; i < size_; i++)
+				traits::construct(alloc_, data_ + real_index(i), value);
+		}
 	}
 	
 	circular_buffer(std::initializer_list<T> list)
@@ -210,12 +211,13 @@ public:
 		, capacity_(list.size())
 		, alloc_() 
 	{
-		if (capacity_ > 0)
+		if (capacity_ > 0) {
 			data_ = traits::allocate(alloc_, capacity_);
 
-		size_type i = 0;
-		for (const auto& n : list)
-			traits::construct(alloc_, data_ + (i++), n);
+			size_type i = 0;
+			for (const auto& n : list)
+				traits::construct(alloc_, data_ + (i++), n);
+		}
 	}
 
 
@@ -235,11 +237,12 @@ public:
 		, capacity_(other.capacity_)
 		, alloc_(other.alloc_) 
 	{
-		if (capacity_ > 0)
+		if (capacity_ > 0) {
 			data_ = traits::allocate(alloc_, capacity_);
 
-		for (size_type i = 0; i < size_; i++)
-			traits::construct(alloc_, data_ + real_index(i), other[i]);
+			for (size_type i = 0; i < size_; i++)
+				traits::construct(alloc_, data_ + real_index(i), other[i]);
+		}
 	}
 
     circular_buffer(circular_buffer&& other) noexcept 
@@ -262,11 +265,12 @@ public:
 		, capacity_(other.capacity_)
 		, alloc_(alloc)
 	{
-		if (capacity_ > 0)
-			traits::allocate(alloc_, data_, capacity_);
+		if (capacity_ > 0) {
+			data_ = traits::allocate(alloc_, data_, capacity_);
 
-		for (size_type i = 0; i < size_; i++)
-			traits::construct(alloc_, data_ + real_index(i), std::move(other[i]));			
+			for (size_type i = 0; i < size_; i++)
+				traits::construct(alloc_, data_ + real_index(i), std::move(other[i]));			
+		}
 	}
 	
 	circular_buffer& operator=(const circular_buffer& other) {
@@ -284,9 +288,13 @@ public:
 		capacity_ = other.capacity_;
 		alloc_    = other.alloc_;
 		
-		data_ = traits::allocate(alloc_, capacity_);
-		for (size_type i = 0; i < size_; i++)
-			data_[i] = other[i];
+		if (capacity_ > 0) {
+			data_ = traits::allocate(alloc_, capacity_);
+			for (size_type i = 0; i < size_; i++)
+				traits::construct(alloc_, data_ + real_index(i), other[i]);
+		} else {
+			data_ = nullptr;
+		}
 
 		return *this;
 	}
@@ -298,7 +306,13 @@ public:
 		size_     = other.size_;
 		capacity_ = other.capacity_;
 		alloc_    = other.alloc_;
-		data_     = other.data_;
+
+		if (data_) {
+			for (size_type i = 0; i < size_; i++)
+				traits::destroy(alloc_, data_ + real_index(i));
+			traits::deallocate(alloc_, data_, capacity_);
+		}
+		data_ = other.data_;
 
 		other.head_     = 0;
 		other.size_     = 0;
