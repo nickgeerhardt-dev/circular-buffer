@@ -227,6 +227,40 @@ public:
 		}
 	}
 
+	void assign(std::initializer_list<T> list) {
+		clear();
+		if (list.size() >= capacity_) {
+			if constexpr(Extendable) {
+				while (list.size() >= capacity_) Realloc();
+			} else {
+				throw std::overflow_error("[circular_buffer::assign] Not enough capacity");
+			}
+		}
+
+		size_ = list.size();
+		head_ = 0;
+
+		size_type i = 0;
+		for (const auto& n : list)
+			traits::construct(alloc_, data_ + (i++), n);
+	}
+
+	void assign(size_type count, const_reference value) {
+		clear();
+		if (count >= capacity_) {
+			if constexpr(Extendable) {
+				while (count >= capacity_) Realloc();
+			} else {
+				throw std::overflow_error("[circular_buffer::assign] Not enough capacity");
+			}
+		}
+
+		size_ = count;
+		head_ = 0;
+
+		for (size_type i = 0; i < size_; i++)
+			traits::construct(alloc_, data_ + real_index(i), value);
+	}
 
     ~circular_buffer() {
 		if (data_) {
