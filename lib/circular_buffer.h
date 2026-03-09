@@ -439,7 +439,26 @@ public:
 	const_pointer data() const noexcept { return data_; };
 	
 	size_type max_size() const { return traits::max_size(alloc_); };
-	// insert()
+
+	iterator insert(const_iterator pos, const T& value) {
+		size_type index = pos - begin();
+
+		if (size_ == capacity_)
+			throw std::overflow_error("[circular_buffer::insert] Container is full");
+
+		for (size_type i = size_; i > index; --i) {
+			size_type to   = real_index(i);
+			size_type from = real_index(i - 1);
+
+			traits::construct(alloc_, data_ + to, std::move(data_[from]));
+			traits::destroy(alloc_, data_ + from);
+		}
+
+		traits::construct(alloc_, data_ + real_index(index), value);
+		size_++;
+
+		return iterator(this, index);
+	}
 	
 	bool operator==(const circular_buffer& other) {
 		if (!(head_ == other.head_
