@@ -40,7 +40,7 @@ private:
 		
 		for (size_type i = 0; i < size_; i++) {
 			traits::construct(alloc_, new_data + i, (*this)[i]);
-			traits::destroy(alloc_, (*this)[i]);
+			traits::destroy(alloc_, data_ + real_index(i));
 		}
 
 		traits::deallocate(alloc_, data_, capacity_);
@@ -368,7 +368,7 @@ public:
 
 		for (size_type i = start_index; i < size_ - count; ++i) {
 			(*this)[i] = (*this)[i + count];
-			traits::destroy(alloc_, (*this)[i + count]);
+			traits::destroy(alloc_, data_ + real_index(i + count));
 		}
 
 		size_ -= count;
@@ -440,7 +440,6 @@ public:
 		return iterator(this, pos - cbegin());
 	}
 
-
 	template<typename InputIt>
 	iterator insert(iterator pos, InputIt first, InputIt last) {
 		return insert(const_iterator(pos), first, last);
@@ -451,7 +450,7 @@ public:
 
 		for (size_type i = 0; i < count; i++) {
 			traits::construct(alloc_, new_data + i, (*this)[i]);
-			traits::destroy(alloc_, (*this)[i]);
+			traits::destroy(alloc_, data_ + real_index(i));
 		}
 
 		for (size_type i = size_+1; i < count; i++) {

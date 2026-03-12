@@ -23,7 +23,7 @@ public:
     ~const_circular_buffer_iterator() = default;
 
     reference operator*() const {
-        return (*container_)[container_->real_index(index_)];
+        return (*container_)[index_];
     }
 
     pointer operator->() const {
