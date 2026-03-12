@@ -1,13 +1,11 @@
 #pragma once
-
 #include <cstddef>
 #include <iterator>
-#include <memory>
 
-template<typename T, bool Extendable = false, typename Allocator = std::allocator<T>>
+template<typename T, bool Extendable, typename Allocator>
 class circular_buffer;
 
-template<typename U>
+template<typename U, bool Extendable = false, typename Allocator = std::allocator<U>>
 class circular_buffer_iterator {
 public:
 
@@ -19,7 +17,7 @@ public:
 	using iterator_category = std::random_access_iterator_tag;
 
 public:
-	circular_buffer_iterator(circular_buffer<U>* container, size_type index)
+	circular_buffer_iterator(circular_buffer<U, Extendable, Allocator>* container, size_type index)
 	: container_(container), index_(index) {};
 
 	~circular_buffer_iterator() = default;
@@ -123,11 +121,11 @@ private:
 	template<typename, bool, typename>
     friend class circular_buffer;
 
-    circular_buffer<U>* container_;
+    circular_buffer<U, Extendable, Allocator>* container_;
     size_type index_;
 };
 
-template<typename U>
+template<typename U, bool Extendable = false, typename Allocator = std::allocator<U>>
 class const_circular_buffer_iterator {
 public:
 
@@ -139,7 +137,7 @@ public:
     using iterator_category = std::random_access_iterator_tag;
 
 public:
-    const_circular_buffer_iterator(const circular_buffer<U>* container, size_type index)
+    const_circular_buffer_iterator(const circular_buffer<U, Extendable, Allocator>* container, size_type index)
         : container_(container), index_(index) {}
 
     ~const_circular_buffer_iterator() = default;
@@ -232,6 +230,6 @@ private:
     template<typename, bool, typename>
     friend class circular_buffer;
 
-    const circular_buffer<U>* container_;
+    const circular_buffer<U, Extendable, Allocator>* container_;
     size_type index_;
 };

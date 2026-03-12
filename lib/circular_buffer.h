@@ -5,9 +5,8 @@
 #include <iterator>
 #include <memory>
 #include <stdexcept>
-#include <utility>
 
-template<typename T, bool Extendable, typename Allocator>
+template<typename T, bool Extendable = false, typename Allocator = std::allocator<T>>
 class circular_buffer {
 public:
 
@@ -16,8 +15,8 @@ public:
 	using const_pointer   = const T*;
 	using reference       = T&;
 	using const_reference = const T&;
-	using iterator        = circular_buffer_iterator<T>;
-	using const_iterator  = const_circular_buffer_iterator<T>;
+	using iterator        = circular_buffer_iterator<T, Extendable, Allocator>;
+	using const_iterator  = const_circular_buffer_iterator<T, Extendable, Allocator>;
 	using difference_type = std::ptrdiff_t;
 	using size_type       = std::size_t;
 	using allocator_type  = Allocator;
@@ -25,8 +24,11 @@ public:
 
 private:
 
-	template<typename>
+	template<typename, bool, typename>
     friend class circular_buffer_iterator;
+
+	template<typename, bool, typename>
+    friend class const_circular_buffer_iterator;
 
 	constexpr size_type real_index(size_type logical_index) const noexcept {
 		return (head_ + logical_index) % capacity_;
@@ -37,8 +39,7 @@ private:
 		pointer new_data = traits::allocate(alloc_, new_cap);
 		
 		for (size_type i = 0; i < size_; i++) {
-			traits::construct(alloc_, new_data + i, std::move((*this)[i]));
-			traits::destroy(alloc_, data_ + real_index(i));
+			traits::construct(alloc_, new_data + i, (*this)[i]);
 		}
 
 		traits::deallocate(alloc_, data_, capacity_);
@@ -68,7 +69,18 @@ public:
 		, head_(0)
 		, size_(0)
 		, capacity_(capacity)
-		, alloc_() 
+		, alloc_()
+	{
+		if (capacity_ > 0)
+			data_ = traits::allocate(alloc_, capacity_);
+	}
+
+	explicit circular_buffer(size_t capacity, const Allocator& alloc)
+		: data_(nullptr)
+		, head_(0)
+		, size_(0)
+		, capacity_(capacity)
+		, alloc_(alloc)
 	{
 		if (capacity_ > 0)
 			data_ = traits::allocate(alloc_, capacity_);
@@ -79,7 +91,22 @@ public:
 		, head_(0)
 		, size_(capacity)
 		, capacity_(capacity)
-		, alloc_() 
+		, alloc_()
+	{
+		if (capacity_ > 0) {
+			data_ = traits::allocate(alloc_, capacity_);
+
+			for (size_type i = 0; i < size_; i++)
+				traits::construct(alloc_, data_ + real_index(i), value);
+		}
+	}
+
+	circular_buffer(size_t capacity, const_reference value, const Allocator& alloc)
+		: data_(nullptr)
+		, head_(0)
+		, size_(capacity)
+		, capacity_(capacity)
+		, alloc_(alloc)
 	{
 		if (capacity_ > 0) {
 			data_ = traits::allocate(alloc_, capacity_);
@@ -107,9 +134,9 @@ public:
 
 	void assign(std::initializer_list<T> list) {
 		clear();
-		if (list.size() >= capacity_) {
+		if (list.size() > capacity_) {
 			if constexpr(Extendable) {
-				while (list.size() >= capacity_) Realloc();
+				while (list.size() > capacity_) Realloc();
 			} else {
 				throw std::overflow_error("[circular_buffer::assign] Not enough capacity");
 			}
@@ -125,9 +152,9 @@ public:
 
 	void assign(size_type count, const_reference value) {
 		clear();
-		if (count >= capacity_) {
+		if (count > capacity_) {
 			if constexpr(Extendable) {
-				while (count >= capacity_) Realloc();
+				while (count > capacity_) Realloc();
 			} else {
 				throw std::overflow_error("[circular_buffer::assign] Not enough capacity");
 			}
@@ -164,34 +191,6 @@ public:
 		}
 	}
 
-    circular_buffer(circular_buffer&& other) noexcept 
-		: data_(other.data_)
-		, head_(other.head_)
-		, size_(other.size_)
-		, capacity_(other.capacity_)
-		, alloc_(std::move(other.alloc_))
-	{
-		other.data_     = nullptr;
-		other.head_     = 0;
-		other.size_     = 0;
-		other.capacity_ = 0;
-	}
-
-	circular_buffer(circular_buffer&& other, const Allocator& alloc) noexcept 
-		: data_(nullptr)
-		, head_(other.head_)
-		, size_(other.size_)
-		, capacity_(other.capacity_)
-		, alloc_(alloc)
-	{
-		if (capacity_ > 0) {
-			data_ = traits::allocate(alloc_, data_, capacity_);
-
-			for (size_type i = 0; i < size_; i++)
-				traits::construct(alloc_, data_ + real_index(i), std::move(other[i]));			
-		}
-	}
-	
 	circular_buffer& operator=(const circular_buffer& other) {
 		if (this == &other) return *this;
 		
@@ -214,29 +213,6 @@ public:
 		} else {
 			data_ = nullptr;
 		}
-
-		return *this;
-	}
-
-	circular_buffer& operator=(circular_buffer&& other) noexcept {
-		if (this == &other) return *this;
-
-		head_     = other.head_;
-		size_     = other.size_;
-		capacity_ = other.capacity_;
-		alloc_    = other.alloc_;
-
-		if (data_) {
-			for (size_type i = 0; i < size_; i++)
-				traits::destroy(alloc_, data_ + real_index(i));
-			traits::deallocate(alloc_, data_, capacity_);
-		}
-		data_ = other.data_;
-
-		other.head_     = 0;
-		other.size_     = 0;
-		other.capacity_ = 0;
-		other.data_     = nullptr;
 
 		return *this;
 	}
@@ -371,7 +347,7 @@ public:
 	}
 
 	iterator erase(const_iterator pos1, const_iterator pos2) {
-		if (pos1 == pos2) return;
+		if (pos1 == pos2) return iterator(this, pos1 - cbegin());
 
 		size_type start_index = pos1 - cbegin();
 		size_type end_index   = pos2 - cbegin();
@@ -381,7 +357,7 @@ public:
 			traits::destroy(alloc_, data_ + real_index(start_index + i));
 
 		for (size_type i = start_index; i < size_ - count; ++i)
-			(*this)[i] = std::move((*this)[i + count]);
+			(*this)[i] = (*this)[i + count];
 
 		size_ -= count;
 		return iterator(this, start_index);
@@ -406,7 +382,7 @@ public:
 		}
 
 		for (size_type i = size_; i > index; i--)
-			(*this)[i] = std::move((*this)[i - 1]);
+			(*this)[i] = (*this)[i - 1];
 
 		(*this)[index] = value;
 		size_++;
