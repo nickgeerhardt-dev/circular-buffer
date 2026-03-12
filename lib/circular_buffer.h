@@ -40,6 +40,7 @@ private:
 		
 		for (size_type i = 0; i < size_; i++) {
 			traits::construct(alloc_, new_data + i, (*this)[i]);
+			traits::destroy(alloc_, (*this)[i]);
 		}
 
 		traits::deallocate(alloc_, data_, capacity_);
@@ -96,8 +97,9 @@ public:
 		if (capacity_ > 0) {
 			data_ = traits::allocate(alloc_, capacity_);
 
-			for (size_type i = 0; i < size_; i++)
+			for (size_type i = 0; i < size_; i++) {
 				traits::construct(alloc_, data_ + real_index(i), value);
+			}
 		}
 	}
 
@@ -111,8 +113,9 @@ public:
 		if (capacity_ > 0) {
 			data_ = traits::allocate(alloc_, capacity_);
 
-			for (size_type i = 0; i < size_; i++)
+			for (size_type i = 0; i < size_; i++) {
 				traits::construct(alloc_, data_ + real_index(i), value);
+			}
 		}
 	}
 	
@@ -127,8 +130,9 @@ public:
 			data_ = traits::allocate(alloc_, capacity_);
 
 			size_type i = 0;
-			for (const auto& n : list)
+			for (const auto& n : list) {
 				traits::construct(alloc_, data_ + (i++), n);
+			}
 		}
 	}
 
@@ -146,8 +150,9 @@ public:
 		head_ = 0;
 
 		size_type i = 0;
-		for (const auto& n : list)
+		for (const auto& n : list) {
 			traits::construct(alloc_, data_ + (i++), n);
+		}
 	}
 
 	void assign(size_type count, const_reference value) {
@@ -163,8 +168,9 @@ public:
 		size_ = count;
 		head_ = 0;
 
-		for (size_type i = 0; i < size_; i++)
+		for (size_type i = 0; i < size_; i++) {
 			traits::construct(alloc_, data_ + real_index(i), value);
+		}
 	}
 
     ~circular_buffer() {
@@ -186,8 +192,9 @@ public:
 		if (capacity_ > 0) {
 			data_ = traits::allocate(alloc_, capacity_);
 
-			for (size_type i = 0; i < size_; i++)
+			for (size_type i = 0; i < size_; i++) {
 				traits::construct(alloc_, data_ + real_index(i), other[i]);
+			}
 		}
 	}
 
@@ -208,8 +215,9 @@ public:
 		
 		if (capacity_ > 0) {
 			data_ = traits::allocate(alloc_, capacity_);
-			for (size_type i = 0; i < size_; i++)
+			for (size_type i = 0; i < size_; i++) {
 				traits::construct(alloc_, data_ + real_index(i), other[i]);
+			}
 		} else {
 			data_ = nullptr;
 		}
@@ -329,9 +337,9 @@ public:
 			&& capacity_ == other.capacity_))
 			return false;
 
-		for (size_type i = 0; i < size_; i++)
+		for (size_type i = 0; i < size_; i++) {
 			if ((*this)[i] != other[i]) return false;
-
+		}
 		return true;
 	}
 
@@ -340,8 +348,9 @@ public:
 	}
 	
 	void clear() {
-		for (size_type i = 0; i < size_; i++)
+		for (size_type i = 0; i < size_; i++) {
 			traits::destroy(alloc_, data_ + real_index(i));
+		}
 		size_ = 0;
 		head_ = 0;
 	}
@@ -353,11 +362,14 @@ public:
 		size_type end_index   = pos2 - cbegin();
 		size_type count       = end_index - start_index;
 
-		for (size_type i = 0; i < count; ++i)
+		for (size_type i = 0; i < count; ++i) {
 			traits::destroy(alloc_, data_ + real_index(start_index + i));
+		}
 
-		for (size_type i = start_index; i < size_ - count; ++i)
+		for (size_type i = start_index; i < size_ - count; ++i) {
 			(*this)[i] = (*this)[i + count];
+			traits::destroy(alloc_, (*this)[i + count]);
+		}
 
 		size_ -= count;
 		return iterator(this, start_index);
@@ -381,8 +393,9 @@ public:
 			else pop_back();
 		}
 
-		for (size_type i = size_; i > index; i--)
+		for (size_type i = size_; i > index; i--) {
 			(*this)[i] = (*this)[i - 1];
+		}
 
 		(*this)[index] = value;
 		size_++;
@@ -395,8 +408,9 @@ public:
 
 	iterator insert(const_iterator pos, size_type count, const_reference value) {
 		size_type index = pos - cbegin();
-		for (size_type i = 0; i < count; i++)
+		for (size_type i = 0; i < count; i++) {
 			insert(cbegin() + index + i, value);
+		}
 		return iterator(this, index);
 	}
 
@@ -406,8 +420,9 @@ public:
 
 	iterator insert(const_iterator pos, std::initializer_list<T> list) {
 		size_type index = pos - cbegin();
-		for (const auto& value : list)
+		for (const auto& value : list) {
 			insert(cbegin() + index++, value);
+		}
 		return iterator(this, pos - cbegin());
 	}
 
@@ -430,7 +445,30 @@ public:
 	iterator insert(iterator pos, InputIt first, InputIt last) {
 		return insert(const_iterator(pos), first, last);
 	}
+
+	void resize(size_type count, const_reference value) {
+		pointer new_data = traits::allocate(alloc_, count);
+
+		for (size_type i = 0; i < count; i++) {
+			traits::construct(alloc_, new_data + i, (*this)[i]);
+			traits::destroy(alloc_, (*this)[i]);
+		}
+
+		for (size_type i = size_+1; i < count; i++) {
+			traits::construct(alloc_, new_data + i, value);
+		}
+
+		traits::deallocate(alloc_, data_, capacity_);
+		capacity_ = count;
+		size_ = count;
+		data_ = new_data;	
+		head_ = 0;
+	}
 	
+	void resize(size_type count) {
+		resize(count, T());
+	}
+
 private:
 
 	T* data_;
