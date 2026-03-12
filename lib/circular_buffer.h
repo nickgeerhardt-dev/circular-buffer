@@ -447,22 +447,23 @@ public:
 	}
 
 	void resize(size_type count, const_reference value) {
-		pointer new_data = traits::allocate(alloc_, count);
-
-		for (size_type i = 0; i < count; i++) {
-			traits::construct(alloc_, new_data + i, (*this)[i]);
-			traits::destroy(alloc_, data_ + real_index(i));
+		if (count < size_) {
+			for	(size_type i = count+1; i < size_; i++) {
+				traits::destroy(alloc_, data_ + real_index(i));
+			}
+		} else {
+			while (count > capacity_) {
+				if constexpr(Extendable) {
+					Realloc();
+				} else {
+					throw std::overflow_error("[circular_buffer::resize] Not enough capacity");
+				}
+			}
+			for (size_type i = size_; i < count; i++) {
+				traits::construct(alloc_, data_ + real_index(i), value);
+			}
 		}
-
-		for (size_type i = size_+1; i < count; i++) {
-			traits::construct(alloc_, new_data + i, value);
-		}
-
-		traits::deallocate(alloc_, data_, capacity_);
-		capacity_ = count;
 		size_ = count;
-		data_ = new_data;	
-		head_ = 0;
 	}
 	
 	void resize(size_type count) {
