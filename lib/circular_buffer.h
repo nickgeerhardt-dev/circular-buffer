@@ -367,7 +367,7 @@ public:
 		}
 
 		for (size_type i = start_index; i < size_ - count; ++i) {
-			(*this)[i] = (*this)[i + count];
+			traits::construct(alloc_, data_ + real_index(i), (*this)[i + count]);
 			traits::destroy(alloc_, data_ + real_index(i + count));
 		}
 
@@ -394,7 +394,8 @@ public:
 		}
 
 		for (size_type i = size_; i > index; i--) {
-			(*this)[i] = (*this)[i - 1];
+			traits::construct(alloc_, data_ + real_index(i), (*this)[i - 1]);
+			traits::destroy(alloc_, data_ + real_index(i - 1));
 		}
 
 		(*this)[index] = value;
@@ -430,7 +431,7 @@ public:
 		return insert(const_iterator(pos), list);
 	}
 
-	template<typename InputIt>
+	template<typename InputIt, typename = std::enable_if_t<!std::is_integral<InputIt>::value>>
 	iterator insert(const_iterator pos, InputIt first, InputIt last) {
 		size_type index = pos - cbegin();
 		while (first != last) {
