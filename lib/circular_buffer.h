@@ -389,11 +389,46 @@ public:
 		return iterator(this, index);
 	}
 
+	iterator insert(iterator pos, const_reference value) {
+		return insert(const_iterator(pos), value);
+	}
+
 	iterator insert(const_iterator pos, size_type count, const_reference value) {
 		size_type index = pos - cbegin();
 		for (size_type i = 0; i < count; i++)
 			insert(cbegin() + index + i, value);
 		return iterator(this, index);
+	}
+
+	iterator insert(iterator pos, size_type count, const_reference value) {
+		return insert(const_iterator(pos), count, value);
+	}
+
+	iterator insert(const_iterator pos, std::initializer_list<T> list) {
+		size_type index = pos - cbegin();
+		for (const auto& value : list)
+			insert(cbegin() + index++, value);
+		return iterator(this, pos - cbegin());
+	}
+
+	iterator insert(iterator pos, std::initializer_list<T> list) {
+		return insert(const_iterator(pos), list);
+	}
+
+	template<typename InputIt>
+	iterator insert(const_iterator pos, InputIt first, InputIt last) {
+		size_type index = pos - cbegin();
+		while (first != last) {
+			insert(cbegin() + index++, *first);
+			first++;
+		}
+		return iterator(this, pos - cbegin());
+	}
+
+
+	template<typename InputIt>
+	iterator insert(iterator pos, InputIt first, InputIt last) {
+		return insert(const_iterator(pos), first, last);
 	}
 	
 private:
